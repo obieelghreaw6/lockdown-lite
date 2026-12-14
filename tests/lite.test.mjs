@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { scanFiles, scanDir, render, CHECKS, UPGRADE_URL } from '../lockdown-lite.mjs';
+const here = path.dirname(fileURLToPath(import.meta.url));
+const mk = (files) => files.map(([rel, text]) => ({ rel, name: path.basename(rel), ext: path.extname(rel), isEnv: path.basename(rel).startsWith('.env'), text, lines: text.split('\n') }));
+const ids = (fs_) => new Set(scanFiles(mk(fs_)).map((f) => f.ruleId));
+const fakeKey = 'sk_live_' + 'AbCdEf0123456789XyZw';
+
+test('exactly five checks exist', () => assert.deepEqual(Object.keys(CHECKS), ['SC01', 'SC02', 'SB01', 'SB02', 'AU01']));
+test('a live Stripe key in code is found and masked', () => { const f = scanFiles(mk([['src/pay.ts', 'const k = "' + fakeKey + '";']])); assert.equal(f[0].ruleId, 'SC01'); assert.ok(!JSON.stringify(f).includes(fakeKey)); });
+test('placeholders and test files are ignored', () => { assert.equal(ids([['src/a.ts', 'const k = "sk_live_YOUR_KEY_HERE_xxxxxxxxxxxx"']]).size, 0); assert.equal(ids([['tests/a.test.ts', 'const k = "' + fakeKey + '"']]).size, 0); });
+test('a secret behind NEXT_PUBLIC_ is found, the anon key is not', () => { assert.ok(ids([['.env', 'NEXT_PUBLIC_OPENAI_API_KEY=abc']]).has('SC02')); assert.equal(ids([['.env', 'NEXT_PUBLIC_SUPABASE_ANON_KEY=abc']]).size, 0); });
+test('service role in a client component is found', () => assert.ok(ids([['src/components/Admin.tsx', '"use client"\nconst k = process.env.SUPABASE_SERVICE_ROLE_KEY']]).has('SB01')));
+test('a table without RLS is found; with RLS it passes', () => { const base = ['supabase/migrations/1.sql']; assert.ok(ids([[base[0], 'create table notes (id int);']]).has('SB02')); assert.equal(ids([[base[0], 'create table notes (id int);\nalter table notes enable row level security;']]).size, 0); });
+test('a write endpoint with no auth is found; with a session check it passes', () => { const bad = 'export async function POST(req){ await supabase.from("notes").insert({}) }'; assert.ok(ids([['src/app/api/notes/route.ts', bad]]).has('AU01')); assert.equal(ids([['src/app/api/notes/route.ts', 'const session = await getServerSession();\n' + bad]]).size, 0); });
+test('the vulnerable demo fails all five, the fixed demo passes all five', () => { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'll-')); const v = path.join(tmp, 'v'); fs.cpSync(path.join(here, '../examples/vulnerable-app'), v, { recursive: true }); fs.renameSync(path.join(v, 'dot-env'), path.join(v, '.env')); fs.writeFileSync(path.join(v, '.env'), fs.readFileSync(path.join(v, '.env'), 'utf8').replace('@DECOY@', 'J6iBiDxDDNRjzb8Www2g2KWeuTZMBCif')); assert.equal(scanDir(v).failedChecks.length, 5); assert.equal(scanDir(path.join(here, '../examples/fixed-app')).findings.length, 0); });
+test('output always carries the upgrade link and says 5 of 30', () => { const out = render(scanDir(path.join(here, '../examples/fixed-app')), false); assert.ok(out.includes(UPGRADE_URL)); assert.match(out, /5 of 30/); });
+test('CLI exits 1 on findings and 0 on a clean project', () => { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'll-')); const cli = path.join(here, '../lockdown-lite.mjs'); fs.writeFileSync(path.join(tmp, 'a.ts'), 'const k = "' + fakeKey + '"'); let code = 0; try { execFileSync('node', [cli, tmp], { stdio: 'pipe' }); } catch (e) { code = e.status; } assert.equal(code, 1); assert.equal(execFileSync('node', [cli, path.join(here, '../examples/fixed-app')], { stdio: 'pipe' }).length > 0, true); });

@@ -1,0 +1,9 @@
+---
+description: Five security rules for AI-built apps (Lockdown Lite)
+alwaysApply: true
+---
+- Never write a real API key, token or password into source code. Read secrets from environment variables on the server only.
+- Never put a secret behind a public prefix (NEXT_PUBLIC_, VITE_, REACT_APP_, EXPO_PUBLIC_): everything with that prefix is shipped to every visitor.
+- Never use the Supabase service-role key in browser or component code. Use the anon key there. The service-role key is for server code only.
+- Every new Supabase table gets ALTER TABLE ... ENABLE ROW LEVEL SECURITY and explicit policies in the same migration.
+- Every POST, PUT, PATCH or DELETE route checks who is calling and returns 401 if there is no valid session. Never trust a user id from the request body.

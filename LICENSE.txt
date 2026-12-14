@@ -1,0 +1,11 @@
+NAKHLA LOCKDOWN LITE: LICENCE
+
+Copyright (c) 2026 Obiedalah El-ghreaw trading as Nakhla Studio. All rights reserved.
+
+Lockdown Lite is free. You may:
+ 1. Use it on any of your own projects and on projects you build for clients.
+ 2. Share the unmodified Lockdown Lite download with other people, free of charge, with this licence and the upgrade notice intact.
+
+You may not sell it, bundle it into a paid product, or remove the licence or upgrade notice.
+
+NO WARRANTY. Lockdown Lite is a small pattern checker for five common mistakes. It does not guarantee that your software is secure and is not a substitute for a professional security review. To the fullest extent permitted by law, Nakhla Studio is not liable for any loss arising from its use.
