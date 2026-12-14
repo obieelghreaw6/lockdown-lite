@@ -37,7 +37,7 @@ npm run demo    # scans a vulnerable example app (5 of 5 fail) and its fixed twi
 npm test        # runs the 10 tests
 ```
 
-No install step. The keys in `examples/vulnerable-app` are made-up decoys that exist only so the scanner has something to find.
+No install step. The keys in `examples/vulnerable-app` are made-up decoys that exist only so the scanner has something to find (the demo and tests restore the decoy Stripe key at run time, so GitHub secret scanning stays quiet).
 
 ## Keep your AI tool from doing it again
 
